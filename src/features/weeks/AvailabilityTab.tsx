@@ -60,7 +60,7 @@ export function AvailabilityTab() {
   const perSlot = week.slots.map(
     (s) => [...options.values()].filter((opts) => opts.includes(s.id)).length,
   )
-  const rules = rulesFrom(settings)
+  const rules = rulesFrom(settings, week)
   const preview = previewWeek(week, players, rules)
   const totalCourts = Object.values(preview.courts).reduce((a, b) => a + b, 0)
   const capacityPerDay = sessionCapacity(rules.maxCourts, rules.allowAmericano)

@@ -30,6 +30,7 @@ const groupSchema = z.object({
     .array(z.object({ teams: z.tuple([team, team]), resting: z.array(z.string()) }))
     .optional(),
   bookerId: z.string().optional(),
+  locked: z.boolean().optional(),
 })
 
 const weekSchema = z.object({

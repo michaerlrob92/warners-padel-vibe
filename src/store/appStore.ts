@@ -39,6 +39,8 @@ interface Actions {
   replacePlayer(weekId: string, groupId: string, outId: string, inId: string | null): void
   /** Change who books the court for a group (allowed after confirming too). */
   setBooker(weekId: string, groupId: string, playerId: string): void
+  /** Keep (or release) a group when regenerating. */
+  toggleLock(weekId: string, groupId: string): void
   confirmWeek(weekId: string): void
   reopenWeek(weekId: string): void
 
@@ -224,6 +226,14 @@ export const useAppStore = create<AppState>()(
             groups: w.groups.map((g) =>
               g.id === groupId && g.playerIds.includes(playerId) ? { ...g, bookerId: playerId } : g,
             ),
+          })),
+        }))
+      },
+      toggleLock(weekId, groupId) {
+        set((s) => ({
+          weeks: mapWeek(s.weeks, weekId, (w) => ({
+            ...w,
+            groups: w.groups.map((g) => (g.id === groupId ? { ...g, locked: !g.locked } : g)),
           })),
         }))
       },

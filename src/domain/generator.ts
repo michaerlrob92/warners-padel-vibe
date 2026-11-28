@@ -80,12 +80,31 @@ export function gamesWanted(week: Week, player: Player, sessionsAvailable: numbe
   return Math.max(0, Math.min(wanted, sessionsAvailable))
 }
 
-/** Every game wanted this week as an entry, with the sessions it could go in. */
+/** Locked groups, the courts they use per session, and the sessions each locked player is in. */
+export function lockedState(week: Week) {
+  const locked = week.groups.filter((g) => g.locked)
+  const usedCourts = new Map<string, number>()
+  const lockedSlots = new Map<string, Set<string>>()
+  for (const g of locked) {
+    usedCourts.set(g.slotId, (usedCourts.get(g.slotId) ?? 0) + 1)
+    for (const id of g.playerIds)
+      lockedSlots.set(id, new Set([...(lockedSlots.get(id) ?? []), g.slotId]))
+  }
+  return { locked, usedCourts, lockedSlots }
+}
+
+/**
+ * Every game still to place this week as an entry, with the sessions it could go
+ * in. Games already in locked groups are taken off, along with their sessions.
+ */
 export function entryOptions(week: Week, players: readonly Player[]): Map<string, string[]> {
   const byId = new Map(players.map((p) => [p.id, p]))
+  const { lockedSlots } = lockedState(week)
   const out = new Map<string, string[]>()
-  for (const [id, opts] of eligibleOptions(week, players)) {
-    const k = gamesWanted(week, byId.get(id)!, opts.length)
+  for (const [id, all] of eligibleOptions(week, players)) {
+    const taken = lockedSlots.get(id) ?? new Set<string>()
+    const opts = all.filter((s) => !taken.has(s))
+    const k = Math.min(gamesWanted(week, byId.get(id)!, all.length) - taken.size, opts.length)
     for (let n = 1; n <= k; n++) out.set(n === 1 ? id : `${id}${ENTRY_SEP}${n}`, opts)
   }
   return out
@@ -111,7 +130,8 @@ export function generateGroups(input: GenerateInput, opts: GenerateOptions = {})
   const createId = opts.createId ?? (() => crypto.randomUUID())
   const rng = createRng(seed)
   const options = entryOptions(week, players)
-  const rules = rulesFrom(settings)
+  const rules = rulesFrom(settings, week)
+  const { locked } = lockedState(week)
 
   let best: { bins: Bin[]; cost: number } | null = null
   for (let r = 0; r < restarts; r++) {
@@ -121,26 +141,24 @@ export function generateGroups(input: GenerateInput, opts: GenerateOptions = {})
     if (!best || result.cost < best.cost) best = result
   }
 
-  if (!best) return { groups: [], benched: [], cost: 0 }
-
   const slotOrder = new Map(week.slots.map((s, i) => [s.id, i]))
-  const groups = best.bins
+  const fresh = (best?.bins ?? [])
     .filter((b) => b.size !== null && b.members.length > 0)
     .map((b) => buildGroup(createId(), b.slotId, b.members.map(playerOf), ctx, seed))
-    .sort((a, b) => {
-      const so = (slotOrder.get(a.slotId) ?? 0) - (slotOrder.get(b.slotId) ?? 0)
-      return so !== 0 ? so : avgRating(b.playerIds, ctx) - avgRating(a.playerIds, ctx)
-    })
+  const groups = [...locked, ...fresh].sort((a, b) => {
+    const so = (slotOrder.get(a.slotId) ?? 0) - (slotOrder.get(b.slotId) ?? 0)
+    return so !== 0 ? so : avgRating(b.playerIds, ctx) - avgRating(a.playerIds, ctx)
+  })
   const playing = new Set(groups.flatMap((g) => g.playerIds))
   const benched = [
     ...new Set(
-      best.bins
+      (best?.bins ?? [])
         .filter((b) => b.size === null)
         .flatMap((b) => b.members.map(playerOf))
         .filter((id) => !playing.has(id)),
     ),
   ]
-  return { groups, benched, cost: best.cost }
+  return { groups, benched, cost: best?.cost ?? 0 }
 }
 
 /** Create a group with derived format, teams and (for six) rotation. */
@@ -180,12 +198,24 @@ export interface SessionRules {
   allowAmericano: boolean
   /** Courts the generator may use per session (it decides how many, up to this). */
   maxCourts: number
+  /** Courts already taken per session by locked groups. */
+  usedCourts?: ReadonlyMap<string, number>
 }
 
 export function rulesFrom(
   settings: Pick<Settings, 'allowAmericano' | 'maxCourtsPerDay'>,
+  week?: Week,
 ): SessionRules {
-  return { allowAmericano: settings.allowAmericano, maxCourts: settings.maxCourtsPerDay }
+  return {
+    allowAmericano: settings.allowAmericano,
+    maxCourts: settings.maxCourtsPerDay,
+    usedCourts: week ? lockedState(week).usedCourts : undefined,
+  }
+}
+
+/** Courts still free for new groups in a session. */
+export function courtsLeft(rules: SessionRules, slotId: string): number {
+  return Math.max(0, rules.maxCourts - (rules.usedCourts?.get(slotId) ?? 0))
 }
 
 export interface WeekPreview {
@@ -218,7 +248,7 @@ function benchScore({ counts, extras }: Tally, rules: SessionRules): BenchScore 
   let extraBench = 0
   let americanos = 0
   for (const [slotId, n] of counts) {
-    const plan = planGroupSizes(n, rules.allowAmericano, rules.maxCourts)
+    const plan = planGroupSizes(n, rules.allowAmericano, courtsLeft(rules, slotId))
     const fromExtras = Math.min(plan.bench, extras.get(slotId) ?? 0)
     extraBench += fromExtras
     firsts += plan.bench - fromExtras
@@ -239,7 +269,7 @@ export function previewWeek(
   rules: SessionRules,
 ): WeekPreview {
   const options = entryOptions(week, players)
-  const empty = Object.fromEntries(week.slots.map((s) => [s.id, 0]))
+  const empty = Object.fromEntries(week.slots.map((s) => [s.id, rules.usedCourts?.get(s.id) ?? 0]))
   if (!options.size) return { sittingOut: 0, extraGamesDropped: 0, games: 0, courts: empty }
   let best: { bench: BenchScore; tally: Tally } | null = null
   for (let seed = 1; seed <= 4 && (!best || best.bench.score > 0.005); seed++) {
@@ -249,9 +279,10 @@ export function previewWeek(
   }
   const courts = { ...empty }
   let games = 0
+  for (const [slotId, used] of rules.usedCourts ?? []) courts[slotId] = used
   for (const [slotId, n] of best!.tally.counts) {
-    const plan = planGroupSizes(n, rules.allowAmericano, rules.maxCourts)
-    courts[slotId] = plan.sizes.length
+    const plan = planGroupSizes(n, rules.allowAmericano, courtsLeft(rules, slotId))
+    courts[slotId] = (courts[slotId] ?? 0) + plan.sizes.length
     games += n - plan.bench
   }
   return {
@@ -363,7 +394,7 @@ function initialBins(
       ]),
     )
     entries.sort((a, b) => key.get(b)! - key.get(a)!)
-    const plan = planGroupSizes(entries.length, rules.allowAmericano, rules.maxCourts)
+    const plan = planGroupSizes(entries.length, rules.allowAmericano, courtsLeft(rules, slot.id))
     const grouped = entries.slice(0, entries.length - plan.bench)
     // Re-sort the playing entries by level only, so groups start level-matched.
     grouped.sort((a, b) => rating(ctx, playerOf(b)) - rating(ctx, playerOf(a)))

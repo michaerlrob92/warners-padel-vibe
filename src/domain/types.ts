@@ -57,6 +57,8 @@ export interface Group {
   rounds?: AmericanoRound[]
   /** Who books the court for this group. */
   bookerId?: string
+  /** Kept exactly as-is when the week is regenerated. */
+  locked?: boolean
 }
 
 /** Games in one set: [team A, team B]. */

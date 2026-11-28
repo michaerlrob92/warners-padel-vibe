@@ -5,10 +5,13 @@ import { GenderMark, LevelPill } from '@/components/PlayerChip'
 import { Alert, Badge, Button, Card, EmptyState } from '@/components/ui'
 import { unplacedPlayers, type Spot } from '@/domain/edit'
 import { analyseGroups, avgRating, eligibleOptions, gamesPerPlayer } from '@/domain/generator'
+import { explainGroup } from '@/domain/explain'
 import { rating, type ScoringContext } from '@/domain/scoring'
 import type { Group, Player, Week } from '@/domain/types'
 import { EXPERIENCED_LEVEL } from '@/domain/constants'
 import { canShare, copyText, shareText } from '@/lib/clipboard'
+import { downloadFile } from '@/lib/download'
+import { groupToIcs, weekToIcs } from '@/lib/ics'
 import { groupToMessage, weekToMessage } from '@/lib/message'
 import { useAppStore } from '@/store/appStore'
 import { useScoringContext } from '@/store/hooks'
@@ -22,6 +25,7 @@ export function GroupsTab() {
   const clearGroups = useAppStore((s) => s.clearGroups)
   const swap = useAppStore((s) => s.swap)
   const setBooker = useAppStore((s) => s.setBooker)
+  const toggleLock = useAppStore((s) => s.toggleLock)
   const confirmWeek = useAppStore((s) => s.confirmWeek)
   const reopenWeek = useAppStore((s) => s.reopenWeek)
   const ctx = useScoringContext(week.date)
@@ -93,6 +97,14 @@ export function GroupsTab() {
         <Button variant="secondary" onClick={copy}>
           {copied ? 'Copied!' : 'Copy week summary'}
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            downloadFile(`padel-${week.date}.ics`, weekToIcs(week, playerMap), 'text/calendar')
+          }
+        >
+          📅 Calendar (.ics)
+        </Button>
         {locked ? (
           <Button variant="ghost" onClick={() => reopenWeek(week.id)}>
             Reopen for changes
@@ -141,7 +153,7 @@ export function GroupsTab() {
         <p className="text-sm text-slate-600">
           {selected
             ? `Swapping ${playerMap.get(selected.playerId)?.name}: click who to swap with (or click again to cancel).`
-            : 'Tip: click a player, then another, to swap them between groups.'}
+            : 'Tip: click a player, then another, to swap them between groups. Lock a group to keep it when you regenerate.'}
         </p>
       )}
 
@@ -164,6 +176,7 @@ export function GroupsTab() {
                   key={g.id}
                   week={week}
                   onSetBooker={(playerId) => setBooker(week.id, g.id, playerId)}
+                  onToggleLock={locked ? undefined : () => toggleLock(week.id, g.id)}
                   group={g}
                   index={i}
                   ctx={ctx}
@@ -211,6 +224,7 @@ function GroupCard({
   timesPlaying,
   onPick,
   onSetBooker,
+  onToggleLock,
 }: {
   week: Week
   group: Group
@@ -220,6 +234,8 @@ function GroupCard({
   timesPlaying: ReadonlyMap<string, number>
   onPick?: (spot: Spot) => void
   onSetBooker: (playerId: string) => void
+  /** Undefined when the week is confirmed (no regenerating). */
+  onToggleLock?: () => void
 }) {
   const [copied, setCopied] = useState(false)
   const [dropout, setDropout] = useState(false)
@@ -252,8 +268,24 @@ function GroupCard({
         </span>
       }
       actions={
-        <span className="text-xs text-slate-500">
+        <span className="flex items-center gap-2 text-xs text-slate-500">
           avg {avgRating(group.playerIds, ctx).toFixed(1)}
+          {onToggleLock && (
+            <button
+              type="button"
+              className={clsx(
+                'rounded-md border px-1.5 py-0.5 text-xs font-medium',
+                group.locked
+                  ? 'border-brand-600 bg-brand-50 text-brand-800'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50',
+              )}
+              aria-pressed={!!group.locked}
+              title="Keep this group exactly as it is when you regenerate"
+              onClick={onToggleLock}
+            >
+              {group.locked ? '🔒 Locked' : '🔓 Lock'}
+            </button>
+          )}
         </span>
       }
     >
@@ -303,6 +335,17 @@ function GroupCard({
       <p className="mt-3 text-xs text-slate-500">
         Level spread {spread.toFixed(1)} · {fresh}/{pairs} new pairings
       </p>
+      <details className="mt-1 text-xs">
+        <summary className="cursor-pointer font-medium text-brand-700">Why this group?</summary>
+        <ul className="mt-1.5 space-y-0.5">
+          {explainGroup(group, ctx).map((r, i) => (
+            <li key={i} className={r.tone === 'good' ? 'text-slate-700' : 'text-amber-800'}>
+              <span aria-hidden="true">{r.tone === 'good' ? '✓ ' : '! '}</span>
+              {r.text}
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
         <label className="flex items-center gap-2 text-sm">
@@ -325,6 +368,21 @@ function GroupCard({
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" className="flex-1" onClick={copy}>
             {copied ? 'Copied!' : 'Copy group message'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            title="Download a calendar invite (.ics) to share with the group"
+            onClick={() =>
+              downloadFile(
+                `padel-${week.date}-court-${index + 1}.ics`,
+                groupToIcs(week, group, ctx.players),
+                'text/calendar',
+              )
+            }
+          >
+            📅
+            <span className="sr-only">Download calendar invite</span>
           </Button>
           {canShare() && (
             <Button
