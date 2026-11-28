@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { makePlayer, makeWeek } from '@/test/fixtures'
-import { groupToMessage, slotDate, slotHeading, weekToMessage } from './message'
+import {
+  availabilityRequestMessage,
+  groupToMessage,
+  slotDate,
+  slotHeading,
+  weekToMessage,
+} from './message'
 
 const players = new Map(
   [
@@ -49,6 +55,14 @@ describe('groupToMessage', () => {
     expect(msg).toContain(
       'Teams: Alex & Dan vs Ben & Cara (same pairs all session, best of 3 sets)',
     )
+  })
+})
+
+describe('availabilityRequestMessage', () => {
+  it('lists the days with dates and the common time', () => {
+    const msg = availabilityRequestMessage(week)
+    expect(msg).toContain('Which days can you play (all at 17:30)?')
+    expect(msg).toContain('Mon 30 · Thu 3')
   })
 })
 

@@ -8,6 +8,7 @@ import { sessionCapacity } from '@/domain/sizing'
 import type { Week } from '@/domain/types'
 import { createId } from '@/lib/id'
 import { useAppStore } from '@/store/appStore'
+import { CollectAvailability } from './CollectAvailability'
 import { useWeek } from './useWeek'
 
 export function AvailabilityTab() {
@@ -231,6 +232,7 @@ export function AvailabilityTab() {
       </div>
 
       <div className="space-y-6">
+        {!locked && <CollectAvailability week={week} />}
         <Card title="Summary">
           <p className="text-3xl font-bold tabular-nums">{availableCount}</p>
           <p className="text-sm text-slate-600">players available</p>

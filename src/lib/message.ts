@@ -75,6 +75,27 @@ export function groupToMessage(
   return lines.join('\n')
 }
 
+/** Message asking everyone which days they can play, to post before the week. */
+export function availabilityRequestMessage(week: Week): string {
+  const timeOf = (s: Slot) => s.label.match(/\d{1,2}[:.]\d{2}/)?.[0]
+  const times = [...new Set(week.slots.map(timeOf))]
+  const sameTime = times.length === 1 && times[0] ? times[0] : null
+  const days = week.slots.map((s) => {
+    const date = slotDate(week, s)
+    if (!date) return s.label
+    const day = parseIsoDate(date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })
+    return sameTime ? day : `${day} ${timeOf(s) ?? ''}`.trim()
+  })
+  return [
+    `🎾 Padel: ${formatWeek(week.date)}`,
+    `Which days can you play${sameTime ? ` (all at ${sameTime})` : ''}?`,
+    days.join(' · '),
+    '',
+    'Reply with your name and days, e.g. "Sam Smith: Mon, Thu" or "any day except Fri".',
+    'Up for playing twice? Add "x2".',
+  ].join('\n')
+}
+
 /** Message for a group after a dropout: who's out, who's in, then the updated details. */
 export function changeMessage(
   week: Week,

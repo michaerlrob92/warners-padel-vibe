@@ -27,6 +27,11 @@ interface Actions {
   /** Games a player wants this week; pass undefined to go back to their usual number. */
   setGamesWanted(weekId: string, playerId: string, games: number | undefined): void
   replaceAvailability(weekId: string, availability: Record<string, string[]>): void
+  /** Apply parsed replies: sets each listed player's days (and games, if given). */
+  importAvailability(
+    weekId: string,
+    replies: { playerId: string; slotIds: string[]; games?: number }[],
+  ): void
   generate(weekId: string, seed?: number): void
   clearGroups(weekId: string): void
   swap(weekId: string, a: Spot, b: Spot): void
@@ -149,6 +154,19 @@ export const useAppStore = create<AppState>()(
             ...w,
             availability: { ...w.availability, [playerId]: slotIds },
           })),
+        }))
+      },
+      importAvailability(weekId, replies) {
+        set((s) => ({
+          weeks: mapWeek(s.weeks, weekId, (w) => {
+            const availability = { ...w.availability }
+            const gamesWanted = { ...w.gamesWanted }
+            for (const r of replies) {
+              availability[r.playerId] = r.slotIds
+              if (r.games) gamesWanted[r.playerId] = r.games
+            }
+            return { ...w, availability, gamesWanted }
+          }),
         }))
       },
       replaceAvailability(weekId, availability) {
