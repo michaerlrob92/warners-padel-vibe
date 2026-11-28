@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { DATA_VERSION, DEFAULT_SETTINGS } from '@/domain/constants'
 import { buildScoringContext } from '@/domain/context'
-import { swapPlayers, type Spot } from '@/domain/edit'
+import { replacePlayer, swapPlayers, type Spot } from '@/domain/edit'
 import { generateGroups } from '@/domain/generator'
 import { createSampleData } from '@/domain/sampleData'
 import { parseAppData } from '@/domain/schema'
@@ -30,6 +30,8 @@ interface Actions {
   generate(weekId: string, seed?: number): void
   clearGroups(weekId: string): void
   swap(weekId: string, a: Spot, b: Spot): void
+  /** Someone dropped out: replace them (or play one short with `inId` null). Allowed after confirming. */
+  replacePlayer(weekId: string, groupId: string, outId: string, inId: string | null): void
   /** Change who books the court for a group (allowed after confirming too). */
   setBooker(weekId: string, groupId: string, playerId: string): void
   confirmWeek(weekId: string): void
@@ -180,6 +182,15 @@ export const useAppStore = create<AppState>()(
           })),
           matches: s.matches.filter((m) => m.weekId !== weekId),
         }))
+      },
+      replacePlayer(weekId, groupId, outId, inId) {
+        const s = get()
+        const week = s.weeks.find((w) => w.id === weekId)
+        if (!week) return
+        const ctx = buildScoringContext(s, week.date)
+        set({
+          weeks: mapWeek(s.weeks, weekId, (w) => replacePlayer(w, groupId, outId, inId, ctx)),
+        })
       },
       swap(weekId, a, b) {
         const s = get()

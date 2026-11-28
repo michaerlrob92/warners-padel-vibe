@@ -75,6 +75,23 @@ export function groupToMessage(
   return lines.join('\n')
 }
 
+/** Message for a group after a dropout: who's out, who's in, then the updated details. */
+export function changeMessage(
+  week: Week,
+  group: Group,
+  outId: string,
+  inId: string | null,
+  players: ReadonlyMap<string, Player>,
+): string {
+  const name = (id: string) => players.get(id)?.name ?? 'Unknown'
+  const slot = week.slots.find((s) => s.id === group.slotId)
+  const when = slot ? slotHeading(week, slot) : formatWeek(week.date)
+  const headline = inId
+    ? `🔄 Change for ${when}: ${name(outId)} can't make it, ${name(inId)} is in. Thanks ${name(inId).split(' ')[0]}!`
+    : `🔄 Change for ${when}: ${name(outId)} can't make it. We're one short. Can anyone step in?`
+  return [headline, '', groupToMessage(week, group, players)].join('\n')
+}
+
 /** Summary of a whole week's groups, ready to paste into Teams/WhatsApp/Slack. */
 export function weekToMessage(week: Week, players: ReadonlyMap<string, Player>): string {
   const name = (id: string) => players.get(id)?.name ?? 'Unknown'

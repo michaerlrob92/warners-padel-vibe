@@ -12,6 +12,7 @@ import { canShare, copyText, shareText } from '@/lib/clipboard'
 import { groupToMessage, weekToMessage } from '@/lib/message'
 import { useAppStore } from '@/store/appStore'
 import { useScoringContext } from '@/store/hooks'
+import { DropoutPanel } from './DropoutPanel'
 import { useWeek } from './useWeek'
 
 export function GroupsTab() {
@@ -221,6 +222,7 @@ function GroupCard({
   onSetBooker: (playerId: string) => void
 }) {
   const [copied, setCopied] = useState(false)
+  const [dropout, setDropout] = useState(false)
   const copy = async () => {
     if (await copyText(groupToMessage(week, group, ctx.players))) {
       setCopied(true)
@@ -334,6 +336,17 @@ function GroupCard({
             </Button>
           )}
         </div>
+        {dropout ? (
+          <DropoutPanel week={week} group={group} ctx={ctx} onClose={() => setDropout(false)} />
+        ) : (
+          <button
+            type="button"
+            className="text-xs font-medium text-amber-700 hover:underline"
+            onClick={() => setDropout(true)}
+          >
+            Someone can't make it?
+          </button>
+        )}
       </div>
     </Card>
   )

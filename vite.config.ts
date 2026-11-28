@@ -7,6 +7,9 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Relative asset paths + hash routing: works from any folder, e.g. GitHub Pages
+  // (https://<user>.github.io/<repo>/), Netlify, SharePoint or a file share.
+  base: './',
   plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

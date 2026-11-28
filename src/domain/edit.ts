@@ -71,6 +71,43 @@ export function swapPlayers(week: Week, a: Spot, b: Spot, ctx: ScoringContext): 
   return { ...week, groups, benched }
 }
 
+/**
+ * Someone can't make it: take `outId` out of the group and put `inId` in (or play
+ * one short if `inId` is null). The dropout's availability for that session is
+ * removed so they aren't put back, and the substitute comes off the bench. The
+ * booker stays unless they're the one dropping out. Works on confirmed weeks too.
+ */
+export function replacePlayer(
+  week: Week,
+  groupId: string,
+  outId: string,
+  inId: string | null,
+  ctx: ScoringContext,
+): Week {
+  const group = week.groups.find((g) => g.id === groupId)
+  if (!group || !group.playerIds.includes(outId)) return week
+  if (inId) {
+    const inSession = week.groups.some(
+      (g) => g.slotId === group.slotId && g.playerIds.includes(inId),
+    )
+    if (inSession || !(week.availability[inId] ?? []).includes(group.slotId)) return week
+  }
+  const ids = inId
+    ? group.playerIds.map((id) => (id === outId ? inId : id))
+    : group.playerIds.filter((id) => id !== outId)
+  const keepBooker = group.bookerId === outId ? undefined : group.bookerId
+  const rebuilt = buildGroup(group.id, group.slotId, ids, ctx, 1, keepBooker)
+  return {
+    ...week,
+    groups: week.groups.map((g) => (g.id === groupId ? rebuilt : g)),
+    benched: week.benched.filter((id) => id !== inId),
+    availability: {
+      ...week.availability,
+      [outId]: (week.availability[outId] ?? []).filter((s) => s !== group.slotId),
+    },
+  }
+}
+
 /** Available players who aren't in a group or on the bench (availability changed since generating). */
 export function unplacedPlayers(week: Week, activeIds: ReadonlySet<string>): string[] {
   const placed = new Set([...week.groups.flatMap((g) => g.playerIds), ...week.benched])
