@@ -42,11 +42,17 @@ src/
     booking.ts     Picks who books the court: experienced players, taking turns.
     stats.ts       Standings and match history (History page, player page).
     sets.ts        Pairs results: best-of-3 set scores, winner/draw, score text.
+    substitutes.ts Ranked replacements when someone drops out.
+    availabilityImport.ts  Reads pasted replies ("Sam: Mon, Thu x2") into availability.
+    explain.ts     "Why this group?" reasons for the organiser.
+    costs.ts       Court cost per head and money owed to bookers.
+    backup.ts      When to show the backup reminder.
   store/       Zustand store (persisted) + hooks. The only place state is mutated.
   features/    Route-level UI grouped by feature: players/, weeks/, history/, settings/.
   components/  Shared presentational components (ui.tsx, buttonStyles.ts, PlayerChip.tsx).
   app/         Router (hash routing) and layout.
-  lib/         Small non-domain helpers (dates, ids, clipboard/share, group & week message text).
+  lib/         Small non-domain helpers: dates, ids, clipboard/share, downloads, backups,
+               calendar invites (ics.ts), and message text (week, group, change, availability request).
   test/        Vitest setup and fixtures.
 docs/grouping-algorithm.md   How generation works. Keep it in sync with domain/ changes.
 ```
@@ -90,5 +96,6 @@ docs/grouping-algorithm.md   How generation works. Keep it in sync with domain/ 
 1. `npm run check` passes with no warnings.
 2. New or changed domain behaviour is covered by a test.
 3. `docs/grouping-algorithm.md` is updated if generation behaviour changed.
-4. For UI changes, run `npm run dev` and click through: load sample data (Settings), create a
+4. `src/app/App.flow.test.tsx` covers the weekly flow end to end; keep it passing and extend it
+   for new steps. For UI changes, also run `npm run dev` and click through: load sample data (Settings), create a
    week, tick availability, generate, swap, confirm, record a result.

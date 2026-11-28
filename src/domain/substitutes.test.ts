@@ -67,6 +67,17 @@ describe('suggestSubstitutes', () => {
     expect(after.availability.b).toEqual([])
   })
 
+  it("keeps the group's lock, saved price and payments", () => {
+    const marked: typeof week = {
+      ...week,
+      groups: week.groups.map((x) =>
+        x.id === 'g1' ? { ...x, locked: true, courtCost: 40, paidIds: ['b', 'c'] } : x,
+      ),
+    }
+    const g1 = replacePlayer(marked, 'g1', 'b', 'e', ctx).groups[0]!
+    expect(g1).toMatchObject({ locked: true, courtCost: 40, paidIds: ['c'] })
+  })
+
   it('picks a new booker if the booker drops out, and can play one short', () => {
     const after = replacePlayer(week, 'g1', 'a', null, ctx)
     expect(after.groups[0]!.playerIds).toHaveLength(3)

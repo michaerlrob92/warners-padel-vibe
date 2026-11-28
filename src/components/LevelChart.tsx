@@ -77,13 +77,8 @@ export function LevelChart({ points, assessed }: { points: RatingPoint[]; assess
             strokeWidth={1}
             strokeDasharray="4 4"
           />
-          <text
-            x={W - PAD.right + 4}
-            y={y(assessed)}
-            dy="0.32em"
-            className="fill-slate-500 text-[10px]"
-          >
-            assessed
+          <text x={PAD.left + 4} y={y(assessed) - 5} className="fill-slate-500 text-[10px]">
+            assessed level
           </text>
           {/* X labels: first and last week only */}
           <text

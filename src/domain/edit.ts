@@ -1,6 +1,6 @@
 import { buildGroup } from './generator'
 import type { ScoringContext } from './scoring'
-import type { Week } from './types'
+import type { Group, Week } from './types'
 
 /**
  * Where a player is in a week's line-up: a group, or the bench (`groupId: null`).
@@ -9,6 +9,20 @@ import type { Week } from './types'
 export interface Spot {
   playerId: string
   groupId: string | null
+}
+
+/**
+ * Rebuild a group with new players (teams, rotation, booker) while keeping what
+ * the organiser set on it: the lock, the saved court price, and who's already paid
+ * (if they're still in the group).
+ */
+function rebuild(group: Group, ids: string[], ctx: ScoringContext, keepBooker?: string): Group {
+  const next = buildGroup(group.id, group.slotId, ids, ctx, 1, keepBooker)
+  if (group.locked) next.locked = true
+  if (group.courtCost !== undefined) next.courtCost = group.courtCost
+  const paid = group.paidIds?.filter((id) => ids.includes(id))
+  if (paid?.length) next.paidIds = paid
+  return next
 }
 
 /**
@@ -41,24 +55,8 @@ export function swapPlayers(week: Week, a: Spot, b: Spot, ctx: ScoringContext): 
 
   const replace = (ids: string[], from: string, to: string) => ids.map((x) => (x === from ? to : x))
   const groups = week.groups.map((g) => {
-    if (g === ga)
-      return buildGroup(
-        g.id,
-        g.slotId,
-        replace(g.playerIds, a.playerId, b.playerId),
-        ctx,
-        1,
-        g.bookerId,
-      )
-    if (g === gb)
-      return buildGroup(
-        g.id,
-        g.slotId,
-        replace(g.playerIds, b.playerId, a.playerId),
-        ctx,
-        1,
-        g.bookerId,
-      )
+    if (g === ga) return rebuild(g, replace(g.playerIds, a.playerId, b.playerId), ctx, g.bookerId)
+    if (g === gb) return rebuild(g, replace(g.playerIds, b.playerId, a.playerId), ctx, g.bookerId)
     return g
   })
 
@@ -96,7 +94,7 @@ export function replacePlayer(
     ? group.playerIds.map((id) => (id === outId ? inId : id))
     : group.playerIds.filter((id) => id !== outId)
   const keepBooker = group.bookerId === outId ? undefined : group.bookerId
-  const rebuilt = buildGroup(group.id, group.slotId, ids, ctx, 1, keepBooker)
+  const rebuilt = rebuild(group, ids, ctx, keepBooker)
   return {
     ...week,
     groups: week.groups.map((g) => (g.id === groupId ? rebuilt : g)),

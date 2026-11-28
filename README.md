@@ -36,6 +36,18 @@ A small web app for running a weekly company padel session. Tick who's available
   player's effective level and head-to-head history, and are all on the **History** page.
 - **Settings:** sliders for what matters most, plus backup export/import.
 
+- **Organiser tools:**
+  - **Collect availability:** copy a "which days can you play?" message, then paste the replies
+    (chat, poll results or a Forms export) to tick the boxes.
+  - **Dropouts:** "Someone can't make it?" suggests the best substitutes and writes the change
+    message.
+  - **Lock a group** to keep it when regenerating. **"Why this group?"** explains each group.
+  - **Calendar invites** (.ics) per group or for the whole week.
+  - **Court costs:** set a price per court and each group splits it. Tick off who's paid the
+    booker, and see "Money owed" on the History page.
+  - **Player stats:** a level-over-time chart and results with each partner.
+  - **Backup reminder** every two weeks.
+
 How the algorithm works: [docs/grouping-algorithm.md](docs/grouping-algorithm.md).
 
 ## Running it
@@ -58,9 +70,22 @@ machine.
 
 ## Deploying
 
-`npm run build` produces static files in `dist/`. The app uses hash URLs (`/#/players`), so it
-works on any static host (GitHub Pages, Netlify, Vercel, Azure Static Web Apps, an intranet file
-share) without server configuration.
+`npm run build` produces static files in `dist/`. The app uses hash URLs (`/#/players`) and
+relative paths, so it works on any static host (GitHub Pages, Netlify, Vercel, Azure Static Web
+Apps, an intranet file share) without server configuration.
+
+**GitHub Pages** (set up in `.github/workflows/deploy.yml`):
+
+1. Create an empty repository on GitHub (it can be private if your plan includes Pages for private repos).
+2. `git remote add origin https://github.com/<you>/<repo>.git` then `git push -u origin master`.
+3. In the repo: **Settings → Pages → Source: GitHub Actions**.
+4. Every push to `master`/`main` runs the checks and publishes to
+   `https://<you>.github.io/<repo>/`.
+
+Each person's data still lives in their own browser: hosting doesn't share or upload it.
+
+**On your phone:** open the site and choose "Add to Home Screen" to install it as an app. It works
+offline once it's loaded.
 
 ## Tech
 
