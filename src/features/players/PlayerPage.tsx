@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { buttonClass } from '@/components/buttonStyles'
+import { LevelChart } from '@/components/LevelChart'
 import { MatchRow } from '@/components/MatchRow'
 import { GenderMark, LevelPill } from '@/components/PlayerChip'
-import { matchHistory, standings } from '@/domain/stats'
+import { ratingTimeline } from '@/domain/rating'
+import { matchHistory, partnerRecords, standings } from '@/domain/stats'
 import { formatShort } from '@/lib/dates'
 import { Alert, Button, Card, EmptyState, PageHeader } from '@/components/ui'
 import { useAppStore } from '@/store/appStore'
@@ -16,6 +18,7 @@ export function PlayerPage() {
   const players = useAppStore((s) => s.players)
   const matches = useAppStore((s) => s.matches)
   const weeks = useAppStore((s) => s.weeks)
+  const resultsInfluence = useAppStore((s) => s.settings.resultsInfluence)
   const updatePlayer = useAppStore((s) => s.updatePlayer)
   const deletePlayer = useAppStore((s) => s.deletePlayer)
   const ctx = useScoringContext()
@@ -42,6 +45,8 @@ export function PlayerPage() {
     .filter((x) => x.wins + x.losses > 0)
     .sort((a, b) => b.wins + b.losses - (a.wins + a.losses))
   const history = matchHistory(matches, weeks, player.id)
+  const timeline = ratingTimeline(player.id, players, matches, weeks, resultsInfluence)
+  const partners = partnerRecords(player.id, matches)
   const record = standings([player], matches)[0]!
 
   return (
@@ -100,6 +105,9 @@ export function PlayerPage() {
               </Button>
             </div>
           </Card>
+          <Card title="Level over time">
+            <LevelChart points={timeline} assessed={player.skill} />
+          </Card>
           <Card title={`Matches (${history.length})`}>
             {history.length === 0 ? (
               <p className="text-sm text-slate-500">No recorded results yet.</p>
@@ -131,6 +139,26 @@ export function PlayerPage() {
                     </Link>
                     <span className="tabular-nums text-slate-500">
                       {times} week{times === 1 ? '' : 's'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="With each partner">
+            {partners.length === 0 ? (
+              <p className="text-sm text-slate-500">No recorded results yet.</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {partners.map((r) => (
+                  <li key={r.partnerId} className="flex justify-between">
+                    <Link to={`/players/${r.partnerId}`} className="hover:underline">
+                      {ctx.players.get(r.partnerId)?.name ?? 'Unknown'}
+                    </Link>
+                    <span className="tabular-nums">
+                      <span className="text-green-700">{r.wins}W</span>{' '}
+                      <span className="text-red-700">{r.losses}L</span>
+                      {r.draws > 0 && <span className="text-slate-500"> {r.draws}D</span>}
                     </span>
                   </li>
                 ))}

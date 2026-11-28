@@ -7,8 +7,8 @@ import {
   MAX_COURTS_OPTIONS,
 } from '@/domain/constants'
 import type { Weights } from '@/domain/types'
-import { toIsoDate } from '@/lib/dates'
-import { selectData, useAppStore } from '@/store/appStore'
+import { formatShort } from '@/lib/dates'
+import { useAppStore } from '@/store/appStore'
 import { SlotListEditor } from '../weeks/SlotListEditor'
 
 const weightInfo: { key: keyof Weights; label: string; help: string }[] = [
@@ -68,16 +68,8 @@ export function SettingsPage() {
   const setWeight = (key: keyof Weights, value: number) =>
     updateSettings({ weights: { ...settings.weights, [key]: value } })
 
-  const exportData = () => {
-    const data = selectData(useAppStore.getState())
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `warners-padel-${toIsoDate(new Date())}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const exportBackup = useAppStore((s) => s.exportBackup)
+  const lastBackupAt = useAppStore((s) => s.settings.lastBackupAt)
 
   const onImport = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -244,10 +236,15 @@ export function SettingsPage() {
           <Card title="Your data">
             <p className="mb-3 text-sm text-slate-600">
               Data is saved in this browser only. Export a backup regularly, or to move it to
-              another computer.
+              another computer.{' '}
+              <span className="font-medium">
+                {lastBackupAt
+                  ? `Last backup: ${formatShort(lastBackupAt.slice(0, 10))}.`
+                  : 'No backup yet.'}
+              </span>
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={exportData}>
+              <Button variant="secondary" onClick={exportBackup}>
                 Export backup
               </Button>
               <Button variant="secondary" onClick={() => fileRef.current?.click()}>

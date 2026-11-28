@@ -49,3 +49,42 @@ export function computeRatings(
   }
   return ratings
 }
+
+export interface RatingPoint {
+  weekId: string
+  date: string
+  rating: number
+}
+
+/**
+ * A player's effective level after each week they had a recorded result, oldest
+ * first, starting from their assessed level. Replays results week by week.
+ */
+export function ratingTimeline(
+  playerId: string,
+  players: readonly Player[],
+  matches: readonly Match[],
+  weeks: readonly Week[],
+  k: number,
+): RatingPoint[] {
+  const player = players.find((p) => p.id === playerId)
+  if (!player) return []
+  const played = new Set(
+    matches.filter((m) => [...m.teamA, ...m.teamB].includes(playerId)).map((m) => m.weekId),
+  )
+  const ordered = [...weeks]
+    .filter((w) => played.has(w.id))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const points: RatingPoint[] = []
+  for (const w of ordered) {
+    const upTo = new Set(weeks.filter((x) => x.date <= w.date).map((x) => x.id))
+    const ratings = computeRatings(
+      players,
+      matches.filter((m) => upTo.has(m.weekId)),
+      weeks,
+      k,
+    )
+    points.push({ weekId: w.id, date: w.date, rating: ratings.get(playerId) ?? player.skill })
+  }
+  return points
+}

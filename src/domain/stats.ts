@@ -74,3 +74,29 @@ export function matchHistory(
       return byWeek !== 0 ? byWeek : b.match.recordedAt.localeCompare(a.match.recordedAt)
     })
 }
+
+export interface PartnerRecord {
+  partnerId: string
+  played: number
+  wins: number
+  losses: number
+  draws: number
+}
+
+/** How a player has done alongside each partner, most matches first. */
+export function partnerRecords(playerId: string, matches: readonly Match[]): PartnerRecord[] {
+  const table = new Map<string, PartnerRecord>()
+  for (const m of matches) {
+    const side = m.teamA.includes(playerId) ? 'A' : m.teamB.includes(playerId) ? 'B' : null
+    if (!side) continue
+    const team = side === 'A' ? m.teamA : m.teamB
+    const partnerId = team[0] === playerId ? team[1] : team[0]
+    const row = table.get(partnerId) ?? { partnerId, played: 0, wins: 0, losses: 0, draws: 0 }
+    row.played++
+    if (m.winner === 'draw') row.draws++
+    else if (m.winner === side) row.wins++
+    else row.losses++
+    table.set(partnerId, row)
+  }
+  return [...table.values()].sort((a, b) => b.played - a.played || b.wins - a.wins)
+}

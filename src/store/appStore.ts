@@ -7,6 +7,7 @@ import { generateGroups } from '@/domain/generator'
 import { createSampleData } from '@/domain/sampleData'
 import { parseAppData } from '@/domain/schema'
 import type { AppData, Match, Player, Settings, Slot, Week } from '@/domain/types'
+import { downloadBackup } from '@/lib/backup'
 import { createId } from '@/lib/id'
 
 export const STORAGE_KEY = 'warners-padel'
@@ -50,6 +51,10 @@ interface Actions {
   deleteMatch(id: string): void
 
   updateSettings(patch: Partial<Settings>): void
+  /** Download a backup and remember when. */
+  exportBackup(): void
+  /** Hide the backup reminder for a few days. */
+  snoozeBackupReminder(days: number): void
   importData(raw: unknown): void
   loadSample(): void
   resetAll(): void
@@ -278,6 +283,14 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ matches: s.matches.filter((m) => m.id !== id) }))
       },
 
+      exportBackup() {
+        downloadBackup(selectData(get()))
+        set((s) => ({ settings: { ...s.settings, lastBackupAt: new Date().toISOString() } }))
+      },
+      snoozeBackupReminder(days) {
+        const until = new Date(Date.now() + days * 86_400_000).toISOString()
+        set((s) => ({ settings: { ...s.settings, backupSnoozedUntil: until } }))
+      },
       updateSettings(patch) {
         set((s) => ({ settings: { ...s.settings, ...patch } }))
       },

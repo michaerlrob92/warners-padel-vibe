@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { NavLink, Outlet } from 'react-router'
+import { BackupReminder } from '@/features/settings/BackupReminder'
 
 const nav = [
   { to: '/', label: 'Weeks', end: true },
@@ -41,6 +42,7 @@ export function Layout() {
           </nav>
         </div>
       </header>
+      <BackupReminder />
       <main className="mx-auto max-w-6xl px-4 py-8">
         <Outlet />
       </main>
