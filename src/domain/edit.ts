@@ -1,0 +1,83 @@
+import { buildGroup } from './generator'
+import type { ScoringContext } from './scoring'
+import type { Week } from './types'
+
+/**
+ * Where a player is in a week's line-up: a group, or the bench (`groupId: null`).
+ * A player who plays more than once is in several groups, so the group matters.
+ */
+export interface Spot {
+  playerId: string
+  groupId: string | null
+}
+
+/**
+ * Swap two players between groups (or a group and the bench) after generation.
+ * Affected groups get their teams / rotation recomputed. Returns the same week
+ * if the swap isn't possible: a player can't make the other session, would be
+ * in the same session twice, or both spots are in the same group / the bench.
+ */
+export function swapPlayers(week: Week, a: Spot, b: Spot, ctx: ScoringContext): Week {
+  if (a.playerId === b.playerId) return week
+  if (a.groupId === b.groupId) return week // same group, or both on the bench
+
+  const groupOf = (s: Spot) => (s.groupId ? week.groups.find((g) => g.id === s.groupId) : null)
+  const ga = groupOf(a)
+  const gb = groupOf(b)
+  const present = (s: Spot, g: ReturnType<typeof groupOf>) =>
+    s.groupId ? !!g?.playerIds.includes(s.playerId) : week.benched.includes(s.playerId)
+  if (!present(a, ga) || !present(b, gb)) return week
+
+  // Moving `who` into group `into` (leaving `from`): must make that session, and not
+  // already be playing in another group in the same session.
+  const canJoin = (who: string, into: typeof ga, from: typeof ga) => {
+    if (!into) return true
+    if (!(week.availability[who] ?? []).includes(into.slotId)) return false
+    return !week.groups.some(
+      (g) => g !== into && g !== from && g.slotId === into.slotId && g.playerIds.includes(who),
+    )
+  }
+  if (!canJoin(a.playerId, gb, ga) || !canJoin(b.playerId, ga, gb)) return week
+
+  const replace = (ids: string[], from: string, to: string) => ids.map((x) => (x === from ? to : x))
+  const groups = week.groups.map((g) => {
+    if (g === ga)
+      return buildGroup(
+        g.id,
+        g.slotId,
+        replace(g.playerIds, a.playerId, b.playerId),
+        ctx,
+        1,
+        g.bookerId,
+      )
+    if (g === gb)
+      return buildGroup(
+        g.id,
+        g.slotId,
+        replace(g.playerIds, b.playerId, a.playerId),
+        ctx,
+        1,
+        g.bookerId,
+      )
+    return g
+  })
+
+  // The bench lists players with no game at all: whoever came off it is playing now,
+  // and whoever was moved out goes on it only if they have no other game this week.
+  const playing = new Set(groups.flatMap((g) => g.playerIds))
+  const benched = [...week.benched, a.playerId, b.playerId].filter(
+    (id, i, all) => all.indexOf(id) === i && !playing.has(id),
+  )
+  return { ...week, groups, benched }
+}
+
+/** Available players who aren't in a group or on the bench (availability changed since generating). */
+export function unplacedPlayers(week: Week, activeIds: ReadonlySet<string>): string[] {
+  const placed = new Set([...week.groups.flatMap((g) => g.playerIds), ...week.benched])
+  const slotIds = new Set(week.slots.map((s) => s.id))
+  return Object.entries(week.availability)
+    .filter(
+      ([id, slots]) => activeIds.has(id) && slots.some((s) => slotIds.has(s)) && !placed.has(id),
+    )
+    .map(([id]) => id)
+}
