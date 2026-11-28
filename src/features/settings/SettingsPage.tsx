@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Alert, Button, Card, PageHeader } from '@/components/ui'
+import { Alert, Button, Card, Input, PageHeader } from '@/components/ui'
 import {
   BEGINNER_LEVEL,
   DEFAULT_SETTINGS,
@@ -201,6 +201,25 @@ export function SettingsPage() {
                   onChange={(defaultSlots) => updateSettings({ defaultSlots })}
                 />
               </div>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Court cost per session (£)</span>
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  inputMode="decimal"
+                  className="max-w-32"
+                  value={settings.courtCost || ''}
+                  placeholder="0"
+                  onChange={(e) =>
+                    updateSettings({ courtCost: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                />
+                <span className="mt-1 block text-xs text-slate-500">
+                  Price of one court for one session. Each group splits it, pays the booker, and you
+                  can tick off who's paid. Leave at 0 to hide costs.
+                </span>
+              </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Max courts per day</span>
                 <select

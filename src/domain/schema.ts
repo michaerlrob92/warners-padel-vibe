@@ -31,6 +31,8 @@ const groupSchema = z.object({
     .optional(),
   bookerId: z.string().optional(),
   locked: z.boolean().optional(),
+  courtCost: z.number().min(0).optional(),
+  paidIds: z.array(z.string()).optional(),
 })
 
 const weekSchema = z.object({
@@ -77,6 +79,9 @@ const settingsSchema = z.object({
   resultsInfluence: z.number().min(0).max(1),
   defaultSlots: z.array(z.string()),
   maxCourtsPerDay: z.number().int().min(1).default(DEFAULT_SETTINGS.maxCourtsPerDay),
+  courtCost: z.number().min(0).default(DEFAULT_SETTINGS.courtCost),
+  lastBackupAt: z.string().optional(),
+  backupSnoozedUntil: z.string().optional(),
 })
 
 export const appDataSchema = z.object({

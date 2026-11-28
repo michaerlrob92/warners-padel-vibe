@@ -38,7 +38,8 @@ describe('appStore', () => {
     expect(store().deletePlayer(g.playerIds[0]!)).toBe(false)
     // Confirmed weeks can't be regenerated.
     store().generate(weekId, 99)
-    expect(store().weeks.find((w) => w.id === weekId)!.groups).toEqual(generated.groups)
+    const after = store().weeks.find((w) => w.id === weekId)!.groups
+    expect(after.map((g) => g.playerIds)).toEqual(generated.groups.map((g) => g.playerIds))
   })
 
   it('swaps players between groups and rebuilds teams', () => {

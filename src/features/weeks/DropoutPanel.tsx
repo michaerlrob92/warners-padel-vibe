@@ -38,7 +38,8 @@ export function DropoutPanel({
           <Button
             size="sm"
             onClick={async () => {
-              if (await copyText(changeMessage(week, group, done.outId, done.inId, ctx.players))) {
+              const msg = changeMessage(week, group, done.outId, done.inId, ctx.players)
+              if (await copyText(msg)) {
                 setCopied(true)
               }
             }}

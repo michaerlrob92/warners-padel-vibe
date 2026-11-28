@@ -39,6 +39,8 @@ export function groupToMessage(
   week: Week,
   group: Group,
   players: ReadonlyMap<string, Player>,
+  /** Each player's share of the court in £, if costs are tracked. */
+  costPerHead = 0,
 ): string {
   const name = (id: string) => players.get(id)?.name ?? 'Unknown'
   const first = (id: string) => name(id).split(' ')[0]
@@ -54,6 +56,9 @@ export function groupToMessage(
       '',
       `📞 ${name(group.bookerId)}, please book a court${slot ? ` for ${when}` : ''} and confirm here once it's done 👍`,
     )
+  }
+  if (costPerHead > 0 && group.bookerId) {
+    lines.push(`💷 £${costPerHead.toFixed(2)} each to ${name(group.bookerId)}`)
   }
   if (group.teams) {
     const [t1, t2] = group.teams

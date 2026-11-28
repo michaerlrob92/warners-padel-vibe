@@ -41,6 +41,8 @@ interface Actions {
   setBooker(weekId: string, groupId: string, playerId: string): void
   /** Keep (or release) a group when regenerating. */
   toggleLock(weekId: string, groupId: string): void
+  /** Mark a player as having paid (or not) the booker for a group. */
+  togglePaid(weekId: string, groupId: string, playerId: string): void
   confirmWeek(weekId: string): void
   reopenWeek(weekId: string): void
 
@@ -229,6 +231,20 @@ export const useAppStore = create<AppState>()(
           })),
         }))
       },
+      togglePaid(weekId, groupId, playerId) {
+        set((s) => ({
+          weeks: mapWeek(s.weeks, weekId, (w) => ({
+            ...w,
+            groups: w.groups.map((g) => {
+              if (g.id !== groupId) return g
+              const paid = new Set(g.paidIds ?? [])
+              if (paid.has(playerId)) paid.delete(playerId)
+              else paid.add(playerId)
+              return { ...g, paidIds: [...paid] }
+            }),
+          })),
+        }))
+      },
       toggleLock(weekId, groupId) {
         set((s) => ({
           weeks: mapWeek(s.weeks, weekId, (w) => ({
@@ -238,7 +254,13 @@ export const useAppStore = create<AppState>()(
         }))
       },
       confirmWeek(weekId) {
-        set((s) => ({ weeks: mapWeek(s.weeks, weekId, (w) => ({ ...w, status: 'confirmed' })) }))
+        set((s) => ({
+          weeks: mapWeek(s.weeks, weekId, (w) => ({
+            ...w,
+            status: 'confirmed',
+            groups: w.groups.map((g) => ({ ...g, courtCost: g.courtCost ?? s.settings.courtCost })),
+          })),
+        }))
       },
       reopenWeek(weekId) {
         set((s) => ({ weeks: mapWeek(s.weeks, weekId, (w) => ({ ...w, status: 'planning' })) }))

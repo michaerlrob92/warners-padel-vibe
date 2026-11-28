@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   resultsInfluence: 0.15,
   defaultSlots: ['Mon 17:30', 'Tue 17:30', 'Wed 17:30', 'Thu 17:30', 'Fri 17:30'],
   maxCourtsPerDay: 2,
+  courtCost: 0,
 }
 
 /** Choices offered for the max-courts-per-day setting. */

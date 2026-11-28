@@ -59,6 +59,10 @@ export interface Group {
   bookerId?: string
   /** Kept exactly as-is when the week is regenerated. */
   locked?: boolean
+  /** Court price (£) saved when the week was confirmed, so later price changes don't rewrite history. */
+  courtCost?: number
+  /** Players who've paid the booker their share. */
+  paidIds?: string[]
 }
 
 /** Games in one set: [team A, team B]. */
@@ -134,6 +138,12 @@ export interface Settings {
   defaultSlots: string[]
   /** Most courts the generator may book in one session (it works out how many are needed). */
   maxCourtsPerDay: number
+  /** Price of one court for one session in £ (0 = don't track costs). */
+  courtCost: number
+  /** When the data was last exported as a backup (ISO). */
+  lastBackupAt?: string
+  /** Don't show the backup reminder before this time (ISO). */
+  backupSnoozedUntil?: string
 }
 
 export interface AppData {

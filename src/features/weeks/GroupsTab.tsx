@@ -5,6 +5,7 @@ import { GenderMark, LevelPill } from '@/components/PlayerChip'
 import { Alert, Badge, Button, Card, EmptyState } from '@/components/ui'
 import { unplacedPlayers, type Spot } from '@/domain/edit'
 import { analyseGroups, avgRating, eligibleOptions, gamesPerPlayer } from '@/domain/generator'
+import { costPerHead, formatMoney } from '@/domain/costs'
 import { explainGroup } from '@/domain/explain'
 import { rating, type ScoringContext } from '@/domain/scoring'
 import type { Group, Player, Week } from '@/domain/types'
@@ -239,8 +240,11 @@ function GroupCard({
 }) {
   const [copied, setCopied] = useState(false)
   const [dropout, setDropout] = useState(false)
+  const settings = useAppStore((s) => s.settings)
+  const togglePaid = useAppStore((s) => s.togglePaid)
+  const share = costPerHead(group, settings)
   const copy = async () => {
-    if (await copyText(groupToMessage(week, group, ctx.players))) {
+    if (await copyText(groupToMessage(week, group, ctx.players, share))) {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }
@@ -388,12 +392,44 @@ function GroupCard({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => shareText(groupToMessage(week, group, ctx.players))}
+              onClick={() => shareText(groupToMessage(week, group, ctx.players, share))}
             >
               Share
             </Button>
           )}
         </div>
+        {share > 0 && group.bookerId && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-slate-700">
+              💷 {formatMoney(share)} each to {name(group.bookerId)} ·{' '}
+              <span className="text-slate-500">
+                {
+                  group.playerIds.filter(
+                    (id) => id !== group.bookerId && group.paidIds?.includes(id),
+                  ).length
+                }{' '}
+                of {group.playerIds.length - 1} paid
+              </span>
+            </summary>
+            <ul className="mt-1.5 grid grid-cols-2 gap-1">
+              {group.playerIds
+                .filter((id) => id !== group.bookerId)
+                .map((id) => (
+                  <li key={id}>
+                    <label className="flex items-center gap-1.5 text-xs">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-brand-700"
+                        checked={!!group.paidIds?.includes(id)}
+                        onChange={() => togglePaid(week.id, group.id, id)}
+                      />
+                      {name(id)}
+                    </label>
+                  </li>
+                ))}
+            </ul>
+          </details>
+        )}
         {dropout ? (
           <DropoutPanel week={week} group={group} ctx={ctx} onClose={() => setDropout(false)} />
         ) : (

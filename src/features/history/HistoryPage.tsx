@@ -7,6 +7,7 @@ import { matchHistory, standings, type MatchEntry } from '@/domain/stats'
 import { formatWeek } from '@/lib/dates'
 import { useAppStore } from '@/store/appStore'
 import { useScoringContext } from '@/store/hooks'
+import { MoneyOwed } from './MoneyOwed'
 
 export function HistoryPage() {
   const players = useAppStore((s) => s.players)
@@ -20,6 +21,7 @@ export function HistoryPage() {
     return (
       <>
         <PageHeader title="History" />
+        <MoneyOwed />
         <EmptyState title="No results recorded yet">
           After a week's games, open the week and use the <strong>3. Results</strong> tab to record
           who won. Results show up here, and they tune each player's effective level.
@@ -54,6 +56,7 @@ export function HistoryPage() {
         title="History"
         subtitle={`${matches.length} result${matches.length === 1 ? '' : 's'} recorded across ${byWeekCount(matches)} week${byWeekCount(matches) === 1 ? '' : 's'}`}
       />
+      <MoneyOwed />
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Standings" className="lg:col-span-2">
           <div className="overflow-x-auto">
